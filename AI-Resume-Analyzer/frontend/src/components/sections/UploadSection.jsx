@@ -15,7 +15,7 @@ function UploadIcon() {
 
 function FileIcon() {
   return (
-    <svg className="h-8 w-8 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <svg className="h-8 w-8 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
     </svg>
   )
@@ -145,19 +145,19 @@ export default function UploadSection() {
 
   const messageColor =
     messageType === 'success'
-      ? 'text-emerald-400'
+      ? 'text-green-700'
       : messageType === 'error'
-        ? 'text-amber-400'
-        : 'text-zinc-400'
+        ? 'text-destructive'
+        : 'text-muted-foreground'
 
   return (
-    <section id="upload" className="py-24 md:py-32">
-      <div className="mx-auto max-w-6xl px-6 lg:px-8">
+    <section id="upload" className="py-16 md:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           eyebrow="Get started"
           title="Upload your resume"
-          description="Drop your PDF below and get AI-powered feedback in seconds."
-          className="mb-12"
+          description="Choose a PDF to get an ATS estimate and practical feedback."
+          className="mb-10"
         />
 
         <div className="mx-auto max-w-2xl space-y-6">
@@ -180,10 +180,10 @@ export default function UploadSection() {
             onDragLeave={() => setIsDragging(false)}
             onDrop={onDrop}
             className={[
-              'group relative flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all duration-300 ease-out backdrop-blur-sm',
+              'group relative flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors duration-200 sm:p-8',
               isDragging
-                ? 'scale-[1.01] border-violet-400 bg-violet-500/10 shadow-[0_0_30px_rgba(139,92,246,0.25)] ring-2 ring-violet-500/20'
-                : 'border-white/10 bg-zinc-900/30 shadow-[0_10px_30px_rgba(0,0,0,0.3)] hover:scale-[1.005] hover:border-violet-500/30 hover:bg-zinc-900/50 hover:shadow-[0_10px_40px_rgba(139,92,246,0.06)]',
+                ? 'border-secondary bg-blue-50 ring-2 ring-blue-100'
+                : 'border-border bg-surface shadow-sm hover:border-secondary hover:bg-slate-50',
             ].join(' ')}
           >
             <input
@@ -197,25 +197,25 @@ export default function UploadSection() {
 
             {file ? (
               <>
-                <div className="text-violet-400 transition-all duration-300 group-hover:scale-110 group-hover:drop-shadow-[0_0_8px_rgba(139,92,246,0.4)]">
+                <div className="text-primary">
                   <FileIcon />
                 </div>
-                <p className="mt-4 font-medium text-white transition-colors duration-300 group-hover:text-violet-300">
+                <p className="mt-4 break-all font-medium text-foreground">
                   {file.name}
                 </p>
-                <p className="mt-1.5 text-sm text-zinc-500">
+                <p className="mt-1.5 text-sm text-muted-foreground">
                   {formatSize(file.size)} · Click or drop to replace
                 </p>
               </>
             ) : (
               <>
-                <div className="mb-4 text-zinc-500 transition-all duration-300 group-hover:-translate-y-1 group-hover:text-violet-400 group-hover:scale-110 group-hover:drop-shadow-[0_0_8px_rgba(139,92,246,0.3)]">
+                <div className="mb-4 text-muted-foreground transition-colors group-hover:text-primary">
                   <UploadIcon />
                 </div>
-                <p className="font-medium text-white transition-colors duration-300 group-hover:text-zinc-200">
+                <p className="font-medium text-foreground">
                   Drag & drop your resume here
                 </p>
-                <p className="mt-2 text-sm text-zinc-500">
+                <p className="mt-2 text-sm text-muted-foreground">
                   or click to browse · PDF only, up to 5MB
                 </p>
               </>
@@ -233,7 +233,7 @@ export default function UploadSection() {
               {isAnalyzing ? (
                 <span className="flex items-center gap-2">
                   <span
-                    className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-primary/20 border-t-primary"
                     aria-hidden="true"
                   />
                   Analyzing…
@@ -258,7 +258,7 @@ export default function UploadSection() {
           {message && (
             <p
               role={messageType === 'error' ? 'alert' : 'status'}
-              className={`text-center text-sm ${messageColor}`}
+              className={`text-center text-base ${messageColor}`}
             >
               {message}
             </p>

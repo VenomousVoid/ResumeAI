@@ -1,4 +1,3 @@
-import GlowBackground from './components/ui/GlowBackground'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import Hero from './components/sections/Hero'
@@ -10,10 +9,15 @@ import ScrollToTop from './components/ui/ScrollToTop'
 
 function App() {
   return (
-    <div className="relative min-h-screen overflow-x-hidden">
-      <GlowBackground />
+    <div className="min-h-screen bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="fixed left-4 top-4 z-[100] -translate-y-20 rounded-md bg-primary px-4 py-3 font-semibold text-white focus:translate-y-0"
+      >
+        Skip to content
+      </a>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <Hero />
         <UploadSection />
         <SocialProof />

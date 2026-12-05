@@ -41,43 +41,42 @@ export default function Navbar() {
   }, [])
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/5 bg-zinc-950/70 backdrop-blur-md transition-all duration-300">
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 lg:px-8">
-        <a href="#" className="flex items-center gap-2.5 text-white group">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 text-sm font-bold shadow-md shadow-violet-600/10 transition-transform duration-300 group-hover:scale-105">
+    <header className="sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur">
+      <nav aria-label="Main navigation" className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <a href="#main-content" className="group flex shrink-0 items-center gap-2.5 text-primary">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-white transition-colors group-hover:bg-secondary">
             R
           </span>
-          <span className="text-lg font-semibold tracking-tight transition-colors duration-300 group-hover:text-zinc-200">
+          <span className="text-lg font-semibold tracking-tight">
             ResumeAI
           </span>
         </a>
 
-        <ul className="flex items-center gap-8">
+        <ul className="flex items-center gap-3 sm:gap-6">
           {navLinks.map((link) => (
             <li key={link.href}>
               <a
                 href={link.href}
-                className={`relative py-1 text-sm font-medium transition-all duration-300 ${
+                aria-current={activeSection === link.href ? 'location' : undefined}
+                className={`relative py-2 text-sm font-medium transition-colors duration-200 ${
                   activeSection === link.href
-                    ? 'text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.4)]'
-                    : 'text-zinc-400 hover:text-white'
+                    ? 'text-primary'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {link.label}
                 {activeSection === link.href && (
-                  <span className="absolute -bottom-1.5 left-0 right-0 h-[2px] rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 shadow-[0_0_8px_rgba(139,92,246,0.6)]" />
+                  <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-secondary" />
                 )}
               </a>
             </li>
           ))}
         </ul>
 
-        <div className="flex items-center">
-          <a href="#upload">
-            <Button size="sm" className="shadow-[0_2px_10px_rgba(124,58,237,0.15)]">
-              Get started
-            </Button>
-          </a>
+        <div className="hidden shrink-0 sm:block">
+          <Button href="#upload" size="sm">
+            Get started
+          </Button>
         </div>
       </nav>
     </header>

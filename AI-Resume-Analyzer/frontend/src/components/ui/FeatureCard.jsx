@@ -2,19 +2,18 @@ export default function FeatureCard({ icon, title, description }) {
   return (
     <article
       className={[
-        'group flex h-full flex-col rounded-2xl border border-white/5',
-        'bg-zinc-900/45 p-6 md:p-8 backdrop-blur-md shadow-[0_8px_30px_rgba(0,0,0,0.4)]',
-        'transition-all duration-300 ease-out',
-        'hover:-translate-y-1.5 hover:border-violet-500/30 hover:bg-zinc-900/60',
-        'hover:shadow-[0_20px_50px_-12px_rgba(139,92,246,0.2)]',
-        'motion-reduce:transition-none motion-reduce:hover:translate-y-0',
+        'flex h-full flex-col rounded-xl border border-border bg-surface p-5 shadow-sm sm:p-6',
+        'transition-colors duration-200 hover:border-secondary/50',
       ].join(' ')}
     >
-      <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl border border-white/8 bg-white/5 text-violet-400 transition-all duration-300 group-hover:border-violet-500/40 group-hover:bg-violet-500/10 group-hover:scale-105 group-hover:shadow-[0_0_15px_rgba(139,92,246,0.2)]">
+      <div
+        aria-hidden="true"
+        className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-primary"
+      >
         {icon}
       </div>
-      <h3 className="mb-2 text-lg font-semibold text-white">{title}</h3>
-      <p className="text-sm leading-relaxed text-zinc-400">{description}</p>
+      <h3 className="mb-2 text-lg font-semibold text-foreground">{title}</h3>
+      <p className="text-base leading-relaxed text-muted-foreground">{description}</p>
     </article>
   )
 }
