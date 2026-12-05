@@ -1,6 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { analyzeResumeText, normalizeAnalysis } = require("../services/ai.service");
+const {
+  analyzeResumeText,
+  normalizeAnalysis,
+  withTimeout,
+} = require("../services/ai.service");
 const { extractTextFromPdf } = require("../services/pdf.service");
 
 test("normalizes nested snake-case analysis responses", () => {
@@ -44,6 +48,26 @@ test("demo mode returns the expected analysis shape without a Gemini key", async
     if (previousApiKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = previousApiKey;
   }
+});
+
+test("aborts the client request when the AI timeout expires", async () => {
+  let aborted = false;
+
+  await assert.rejects(
+    withTimeout(
+      (signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => {
+            aborted = true;
+            reject(new Error("Request aborted."));
+          });
+        }),
+      10,
+    ),
+    (error) => error.status === 504,
+  );
+
+  assert.equal(aborted, true);
 });
 
 test("rejects empty PDF buffers as a bad request", async () => {

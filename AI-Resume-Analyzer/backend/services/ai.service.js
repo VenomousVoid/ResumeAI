@@ -177,11 +177,10 @@ function isValidAnalysis(analysis) {
 // ─── Timeout wrapper ──────────────────────────────────────────────────────────
 
 /**
- * Wraps a promise with a timeout.
- * If the promise doesn't resolve within `ms` milliseconds, it rejects
- * with a clear timeout error.
+ * Aborts the client request and rejects if it doesn't resolve within `ms`.
  */
-function withTimeout(promise, ms) {
+function withTimeout(operation, ms) {
+  const controller = new AbortController();
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => {
@@ -193,12 +192,13 @@ function withTimeout(promise, ms) {
           { status: 504 },
         ),
       );
+      controller.abort();
     }, ms);
   });
-  // Clear the timer once either side settles. `finally` is attached to the
-  // race result (which the caller awaits), not to `promise` — attaching it to
-  // `promise` would create a second, unhandled rejection that kills the process.
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  const request = Promise.resolve().then(() => operation(controller.signal));
+  // The SDK can abort its client request with this signal; Gemini may still
+  // process a request it has already received.
+  return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
 }
 
 // ─── Model fallback chain ─────────────────────────────────────────────────────
@@ -234,7 +234,10 @@ async function generateWithFallback(prompt) {
 
       // Wrap the Gemini call in a timeout
       const text = await withTimeout(
-        model.generateContent(prompt).then((r) => r.response.text()),
+        (signal) =>
+          model
+            .generateContent(prompt, { signal })
+            .then((r) => r.response.text()),
         remainingMs,
       );
 
@@ -309,4 +312,4 @@ async function analyzeResumeText(resumeText) {
   return analysis;
 }
 
-module.exports = { analyzeResumeText, normalizeAnalysis };
+module.exports = { analyzeResumeText, normalizeAnalysis, withTimeout };
