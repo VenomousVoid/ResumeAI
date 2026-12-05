@@ -83,7 +83,7 @@ Built with React, Express.js, and the Gemini API.
 ### 1. Clone the repo
 
 ```bash
-git clone https://github.com/your-username/AI-Resume-Analyzer.git
+git clone https://github.com/VenomousVoid/ResumeAI.git
 ```
 
 ### 2. Set up the backend
@@ -188,8 +188,8 @@ Analyzes a resume PDF.
 **Error responses:**
 | Status | Cause |
 |---|---|
-| `400` | No file, wrong file type, file too large, corrupted/image-only PDF |
-| `422` | PDF parsed but contained no readable text (scanned image PDF) |
+| `400` | No file, wrong file type, file too large, corrupted or password-protected PDF |
+| `422` | PDF contains fewer than 50 characters of readable text (for example, a scanned image PDF) |
 | `429` | Rate limit exceeded (10 analyses / 15 min per IP) |
 | `502` | Gemini returned an unreadable response |
 | `503` | Gemini credentials or configuration are unavailable |
