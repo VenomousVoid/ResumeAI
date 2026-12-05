@@ -19,13 +19,14 @@ const { buildResumeAnalysisPrompt } = require("../utils/prompt");
 const AI_TIMEOUT_MS = 30_000; // 30 seconds
 
 // Model fallback chain — tries each model in order until one succeeds.
-// gemini-2.5-flash is the primary; the others are fallbacks for quota/404 errors.
+// The primary is the "-latest" alias: Google retires pinned snapshots
+// (gemini-2.5-flash, 2.0-flash, …) and that alias keeps pointing at the
+// current model. The pinned entries are fallbacks only.
 const MODELS = [
   ...new Set([
-    process.env.GEMINI_MODEL || "gemini-2.5-flash",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-2.0-flash-lite",
+    process.env.GEMINI_MODEL || "gemini-flash-latest",
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
   ]),
 ];
 
