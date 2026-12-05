@@ -133,10 +133,7 @@ function getClient() {
     err.status = 503;
     throw err;
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { retryOptions: { attempts: 1 } },
-  });
+  return new GoogleGenAI({ apiKey });
 }
 
 // ─── JSON parsing helpers ─────────────────────────────────────────────────────
@@ -280,7 +277,10 @@ function getGeminiStatus(err) {
     return status;
   }
 
-  const code = String(err?.code ?? err?.error?.status ?? "").toUpperCase();
+  const apiError = getApiErrorBody(err);
+  const code = String(
+    err?.code ?? apiError?.status ?? apiError?.code ?? "",
+  ).toUpperCase();
   return {
     INVALID_ARGUMENT: 400,
     UNAUTHENTICATED: 401,
@@ -291,7 +291,42 @@ function getGeminiStatus(err) {
   }[code] || 0;
 }
 
-function toGeminiError(err) {
+function getApiErrorBody(err) {
+  if (err?.error && typeof err.error === "object") return err.error;
+  try {
+    const body = JSON.parse(err?.message || "");
+    return body?.error && typeof body.error === "object"
+      ? body.error
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function redactSensitive(value, sensitiveValues) {
+  if (typeof value === "string") {
+    return sensitiveValues.reduce(
+      (redacted, sensitive) =>
+        sensitive ? redacted.replaceAll(sensitive, "[REDACTED]") : redacted,
+      value,
+    );
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => redactSensitive(item, sensitiveValues));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        redactSensitive(item, sensitiveValues),
+      ]),
+    );
+  }
+  return value;
+}
+
+function toGeminiError(err, sensitiveContent = []) {
+  const apiError = getApiErrorBody(err);
   const upstreamStatus = getGeminiStatus(err);
   const status = [400, 401, 403, 404, 429, 500, 502, 503, 504].includes(
     upstreamStatus,
@@ -309,22 +344,24 @@ function toGeminiError(err) {
     503: "Gemini is temporarily unavailable. Please try again later.",
     504: "Gemini's upstream request deadline expired.",
   };
-  const apiKey = process.env.GEMINI_API_KEY;
-  let upstreamMessage = String(err?.message || "Unknown Gemini API error");
-  upstreamMessage = upstreamMessage
-    .replaceAll(apiKey || "\u0000", "[REDACTED]")
-    .slice(0, 1000);
-  const upstreamCode =
-    typeof err?.code === "string" || typeof err?.code === "number"
-      ? err.code
-      : undefined;
+  const sensitiveValues = [
+    process.env.GEMINI_API_KEY,
+    ...sensitiveContent,
+  ].filter(Boolean);
+  const upstreamMessage = redactSensitive(
+    String(apiError?.message || err?.message || "Unknown Gemini API error"),
+    sensitiveValues,
+  ).slice(0, 1000);
+  const details = redactSensitive(apiError?.details, sensitiveValues);
 
   return Object.assign(new Error(messages[status]), {
     status,
     upstreamDetails: {
-      status: upstreamStatus || undefined,
-      code: upstreamCode,
+      httpStatus: upstreamStatus || undefined,
+      googleApiCode: apiError?.code,
+      googleApiStatus: apiError?.status,
       message: upstreamMessage,
+      details,
     },
   });
 }
@@ -343,7 +380,7 @@ function isRetryableGeminiError(err) {
 
 // ─── Model fallback chain ─────────────────────────────────────────────────────
 
-async function generateWithFallback(prompt) {
+async function generateWithFallback(prompt, resumeText) {
   // MOCK_AI=true means "demo mode": never call Gemini, never burn quota.
   if (process.env.MOCK_AI === "true") return null;
 
@@ -431,7 +468,7 @@ async function generateWithFallback(prompt) {
           await new Promise((resolve) => setTimeout(resolve, 200));
           continue;
         }
-        throw toGeminiError(err);
+        throw toGeminiError(err, [prompt, resumeText]);
       }
     }
   }
@@ -441,6 +478,7 @@ async function generateWithFallback(prompt) {
       status: 404,
       message: `None of the configured models are available: ${models.join(", ")}`,
     },
+    [prompt, resumeText],
   );
 }
 
@@ -448,7 +486,7 @@ async function generateWithFallback(prompt) {
 
 async function analyzeResumeText(resumeText) {
   const prompt = buildResumeAnalysisPrompt(resumeText);
-  const text = await generateWithFallback(prompt);
+  const text = await generateWithFallback(prompt, resumeText);
 
   // null means MOCK_AI fallback was used
   if (text === null) {

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const diagnosticsChannel = require("node:diagnostics_channel");
+const { createServer } = require("node:http");
 const { ApiError, GoogleGenAI, Models } = require("@google/genai");
 const {
   analyzeResumeText,
@@ -8,6 +9,12 @@ const {
   withTimeout,
 } = require("../services/ai.service");
 const { extractTextFromPdf } = require("../services/pdf.service");
+
+const previousMockAi = process.env.MOCK_AI;
+process.env.MOCK_AI = "true";
+const app = require("../server");
+if (previousMockAi === undefined) delete process.env.MOCK_AI;
+else process.env.MOCK_AI = previousMockAi;
 
 function mockGemini(t, generateContent) {
   const previous = {
@@ -32,6 +39,21 @@ function mockGemini(t, generateContent) {
     generateContent,
   );
 }
+
+test("trusts exactly one proxy hop before handling forwarded client IPs", async (t) => {
+  assert.equal(app.get("trust proxy"), 1);
+  const server = createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  }));
+
+  const response = await fetch(
+    `http://127.0.0.1:${server.address().port}/api/health`,
+    { headers: { "x-forwarded-for": "198.51.100.42" } },
+  );
+  assert.equal(response.status, 200);
+});
 
 test("normalizes nested snake-case analysis responses", () => {
   assert.deepEqual(
@@ -109,6 +131,72 @@ test("preserves Gemini invalid-request and permission status codes", async (t) =
     (error) => error.status === 403,
   );
   assert.equal(generateContent.mock.callCount(), 2);
+});
+
+test("preserves structured Google API error response details safely", async (t) => {
+  const resumeText = "PRIVATE RESUME CONTENT";
+  const generateContent = mockGemini(t, async () => {
+    throw new ApiError({
+      status: 400,
+      message: JSON.stringify({
+        error: {
+          code: 400,
+          status: "INVALID_ARGUMENT",
+          message: `Invalid response configuration for ${resumeText}`,
+          details: [{ field: "generationConfig.responseMimeType" }],
+        },
+      }),
+    });
+  });
+
+  await assert.rejects(
+    analyzeResumeText(resumeText),
+    (error) => {
+      assert.equal(error.status, 400);
+      assert.equal(error.upstreamDetails.httpStatus, 400);
+      assert.equal(error.upstreamDetails.googleApiCode, 400);
+      assert.equal(error.upstreamDetails.googleApiStatus, "INVALID_ARGUMENT");
+      assert.match(error.upstreamDetails.message, /Invalid response configuration/);
+      assert.deepEqual(error.upstreamDetails.details, [
+        { field: "generationConfig.responseMimeType" },
+      ]);
+      assert.doesNotMatch(JSON.stringify(error.upstreamDetails), /PRIVATE RESUME CONTENT/);
+      return true;
+    },
+  );
+  assert.equal(generateContent.mock.callCount(), 1);
+});
+
+test("SDK exposes structured HTTP 400 body without retry or message loss", async (t) => {
+  const errorBody = {
+    error: {
+      code: 400,
+      status: "INVALID_ARGUMENT",
+      message: "Invalid generation configuration",
+      details: [{ field: "generationConfig.responseMimeType" }],
+    },
+  };
+  const fetch = t.mock.method(global, "fetch", async () =>
+    new Response(JSON.stringify(errorBody), {
+      status: 400,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+  const client = new GoogleGenAI({ apiKey: "test-api-key" });
+
+  await assert.rejects(
+    client.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: "Reply with OK",
+      config: { responseMimeType: "application/json" },
+    }),
+    (error) => {
+      assert.equal(error.status, 400);
+      assert.deepEqual(JSON.parse(error.message), errorBody);
+      return true;
+    },
+  );
+  assert.equal(fetch.mock.callCount(), 1);
 });
 
 test("returns 429 for quota exhaustion without retrying", async (t) => {

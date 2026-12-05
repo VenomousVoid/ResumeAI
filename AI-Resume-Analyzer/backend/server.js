@@ -2,7 +2,7 @@
  * STEP 1 — Server entry point
  *
  * Request lifecycle:
- *   Client → globalLimiter → CORS → express.json()
+ *   Client → CORS → globalLimiter → express.json()
  *          → route handler → uploadResume → analyzeLimiter → analyzeResume
  *          → errorHandler
  */
@@ -22,6 +22,8 @@ const analyzeRoutes = require("./routes/analyze.routes");
 const errorHandler = require("./middleware/error.middleware");
 
 const app = express();
+// Render adds one trusted proxy hop; do not trust arbitrary forwarded chains.
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 5000;
 const IS_PROD = process.env.NODE_ENV === "production";
 
@@ -90,10 +92,16 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 // ─── Start ───────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
-  console.log(`✓ Server running at http://localhost:${PORT}`);
-  console.log(`✓ Health check:  GET  http://localhost:${PORT}/api/health`);
-  console.log(`✓ Analyze API:   POST http://localhost:${PORT}/api/analyze`);
-  console.log(`✓ Environment:   ${IS_PROD ? "production" : "development"}`);
-  console.log(`✓ Allowed origins: ${allowedOrigins.join(", ")}`);
-});
+function startServer() {
+  return app.listen(PORT, () => {
+    console.log(`✓ Server running at http://localhost:${PORT}`);
+    console.log(`✓ Health check:  GET  http://localhost:${PORT}/api/health`);
+    console.log(`✓ Analyze API:   POST http://localhost:${PORT}/api/analyze`);
+    console.log(`✓ Environment:   ${IS_PROD ? "production" : "development"}`);
+    console.log(`✓ Allowed origins: ${allowedOrigins.join(", ")}`);
+  });
+}
+
+if (require.main === module) startServer();
+
+module.exports = app;
