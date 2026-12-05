@@ -167,7 +167,12 @@ export default function UploadSection() {
             aria-label="Upload resume PDF"
             aria-disabled={isAnalyzing}
             onClick={() => !isAnalyzing && inputRef.current?.click()}
-            onKeyDown={(e) => e.key === 'Enter' && inputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (!isAnalyzing && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault()
+                inputRef.current?.click()
+              }
+            }}
             onDragOver={(e) => {
               e.preventDefault()
               setIsDragging(true)
