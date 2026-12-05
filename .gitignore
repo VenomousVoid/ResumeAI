@@ -1,0 +1,42 @@
+DEPLOYMENT.md
+
+# Secrets — never commit real keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies
+node_modules/
+bower_components/
+
+# Python virtualenvs (in case tooling is added later)
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Build output
+dist/
+dist-ssr/
+build/
+.cache/
+*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Agent tooling (installed skills + local config)
+.claude/
+.clixad/
