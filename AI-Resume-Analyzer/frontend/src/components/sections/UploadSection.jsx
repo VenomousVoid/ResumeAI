@@ -145,7 +145,7 @@ export default function UploadSection() {
 
   const messageColor =
     messageType === 'success'
-      ? 'text-green-700'
+      ? 'text-success'
       : messageType === 'error'
         ? 'text-destructive'
         : 'text-muted-foreground'
@@ -182,8 +182,8 @@ export default function UploadSection() {
             className={[
               'group relative flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors duration-200 sm:p-8',
               isDragging
-                ? 'border-secondary bg-blue-50 ring-2 ring-blue-100'
-                : 'border-border bg-surface shadow-sm hover:border-secondary hover:bg-slate-50',
+                ? 'border-secondary bg-green-950 ring-2 ring-green-900'
+                : 'border-border bg-surface shadow-sm hover:border-secondary hover:bg-green-950/30',
             ].join(' ')}
           >
             <input

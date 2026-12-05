@@ -6,7 +6,7 @@ export default function Footer() {
           {/* Brand/Slogan Column */}
           <div className="space-y-4">
             <div className="flex items-center gap-2.5 text-primary">
-              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-xs font-bold text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-xs font-bold text-background">
                 R
               </span>
               <span className="font-semibold tracking-tight">ResumeAI</span>

@@ -7,14 +7,14 @@ function ScoreRing({ score }) {
   const strokeDashoffset = circumference - (percentage / 100) * circumference;
 
   let textClass = "text-destructive";
-  let strokeColor = "#dc2626";
+  let strokeColor = "var(--color-destructive)";
 
   if (percentage >= 80) {
-    textClass = "text-green-700";
-    strokeColor = "#16a34a";
+    textClass = "text-success";
+    strokeColor = "var(--color-success)";
   } else if (percentage >= 60) {
-    textClass = "text-amber-700";
-    strokeColor = "#b45309";
+    textClass = "text-warning";
+    strokeColor = "var(--color-warning)";
   }
 
   return (
@@ -27,7 +27,7 @@ function ScoreRing({ score }) {
         <svg className="-rotate-90" viewBox="0 0 100 100" aria-hidden="true">
           <circle
             strokeWidth={strokeWidth}
-            stroke="#e9eef5"
+            stroke="var(--color-muted)"
             fill="transparent"
             r={normalizedRadius}
             cx={radius}
@@ -74,7 +74,7 @@ function ListBlock({ title, items, accent = "violet" }) {
     cyan: {
       dot: "bg-secondary",
       border: "hover:border-secondary/30",
-      iconColor: "text-secondary bg-blue-50",
+      iconColor: "text-secondary bg-green-950",
       svg: (
         <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -84,7 +84,7 @@ function ListBlock({ title, items, accent = "violet" }) {
     amber: {
       dot: "bg-accent",
       border: "hover:border-accent/30",
-      iconColor: "text-green-700 bg-green-50",
+      iconColor: "text-success bg-green-950",
       svg: (
         <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />

@@ -1,5 +1,5 @@
 const variants = {
-  primary: 'border border-accent bg-accent text-slate-950 shadow-sm hover:border-green-700 hover:bg-green-700',
+  primary: 'border border-accent bg-accent text-slate-950 shadow-sm hover:brightness-95',
   secondary: 'border border-border bg-surface text-primary hover:bg-muted',
   ghost: 'text-muted-foreground hover:bg-muted hover:text-foreground',
 }

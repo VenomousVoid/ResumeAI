@@ -12,7 +12,7 @@ function App() {
     <div className="min-h-screen bg-background text-foreground">
       <a
         href="#main-content"
-        className="fixed left-4 top-4 z-[100] -translate-y-20 rounded-md bg-primary px-4 py-3 font-semibold text-white focus:translate-y-0"
+        className="fixed left-4 top-4 z-[100] -translate-y-20 rounded-md bg-primary px-4 py-3 font-semibold text-background focus:translate-y-0"
       >
         Skip to content
       </a>

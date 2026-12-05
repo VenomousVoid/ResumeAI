@@ -2,20 +2,22 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --color-background: #f8fafc;
-  --color-surface: #ffffff;
-  --color-foreground: #0f172a;
-  --color-primary: #1e3a5f;
-  --color-secondary: #2563eb;
-  --color-accent: #16a34a;
-  --color-muted: #e9eef5;
-  --color-muted-foreground: #475569;
-  --color-border: #cbd5e1;
-  --color-destructive: #dc2626;
+  --color-background: #0d0d0d;
+  --color-surface: #141414;
+  --color-foreground: #f5f5f5;
+  --color-primary: #00e599;
+  --color-secondary: #00c781;
+  --color-accent: #00e599;
+  --color-success: #00e599;
+  --color-warning: #fbbf24;
+  --color-muted: #1c1c1c;
+  --color-muted-foreground: #b3b3b3;
+  --color-border: #303030;
+  --color-destructive: #f87171;
 }
 
 html {
-  color-scheme: light;
+  color-scheme: dark;
   scroll-behavior: smooth;
 }
 
@@ -30,13 +32,13 @@ section[id] {
 }
 
 :where(a, button, [role="button"], input, select, textarea):focus-visible {
-  outline: 3px solid var(--color-secondary);
+  outline: 3px solid var(--color-primary);
   outline-offset: 3px;
 }
 
 ::selection {
-  background: #dbeafe;
-  color: #0f172a;
+  background: #064e3b;
+  color: #f5f5f5;
 }
 
 @media (prefers-reduced-motion: reduce) {

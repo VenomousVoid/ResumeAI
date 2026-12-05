@@ -31,7 +31,7 @@ export default function ScrollToTop() {
       onClick={scrollToTop}
       disabled={!isVisible}
       aria-hidden={!isVisible}
-      className={`fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-full border border-primary bg-primary text-white shadow-sm transition-all duration-200 hover:border-secondary hover:bg-secondary disabled:pointer-events-none disabled:opacity-0 ${
+      className={`fixed bottom-6 right-6 z-50 flex h-11 w-11 items-center justify-center rounded-full border border-primary bg-primary text-background shadow-sm transition-all duration-200 hover:border-secondary hover:bg-secondary disabled:pointer-events-none disabled:opacity-0 ${
         isVisible
           ? 'opacity-100'
           : 'opacity-0'

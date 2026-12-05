@@ -44,7 +44,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur">
       <nav aria-label="Main navigation" className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <a href="#main-content" className="group flex shrink-0 items-center gap-2.5 text-primary">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-white transition-colors group-hover:bg-secondary">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-background transition-colors group-hover:bg-secondary">
             R
           </span>
           <span className="text-lg font-semibold tracking-tight">
