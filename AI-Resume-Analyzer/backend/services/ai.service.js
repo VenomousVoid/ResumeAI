@@ -181,8 +181,9 @@ function isValidAnalysis(analysis) {
  * with a clear timeout error.
  */
 function withTimeout(promise, ms) {
+  let timer;
   const timeout = new Promise((_, reject) => {
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       reject(
         Object.assign(
           new Error(
@@ -192,10 +193,11 @@ function withTimeout(promise, ms) {
         ),
       );
     }, ms);
-    // If the original promise settles first, clear the timer to avoid leaks
-    promise.finally(() => clearTimeout(timer));
   });
-  return Promise.race([promise, timeout]);
+  // Clear the timer once either side settles. `finally` is attached to the
+  // race result (which the caller awaits), not to `promise` — attaching it to
+  // `promise` would create a second, unhandled rejection that kills the process.
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 // ─── Model fallback chain ─────────────────────────────────────────────────────
