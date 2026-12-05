@@ -1,5 +1,3 @@
-DEPLOYMENT.md
-
 # Secrets — never commit real keys
 .env
 .env.*
