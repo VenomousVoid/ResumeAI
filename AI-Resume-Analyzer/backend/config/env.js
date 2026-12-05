@@ -10,7 +10,10 @@
  *   a resume. Catching it at boot means you know instantly when you deploy.
  */
 
-const REQUIRED_VARS = ["GEMINI_API_KEY"];
+// MOCK_AI=true returns a sample analysis and never calls Gemini,
+// so a key is not required in that mode.
+const REQUIRED_VARS =
+  process.env.MOCK_AI === "true" ? [] : ["GEMINI_API_KEY"];
 
 function validateEnv() {
   const missing = REQUIRED_VARS.filter((key) => !process.env[key]?.trim());

@@ -30,7 +30,7 @@ const MODELS = [
   ]),
 ];
 
-// ─── Mock response (demo / quota-exceeded fallback) ──────────────────────────
+// ─── Mock response (demo mode) ───────────────────────────────────────────────
 
 function getMockAnalysis() {
   return {
@@ -204,6 +204,9 @@ function withTimeout(promise, ms) {
 // ─── Model fallback chain ─────────────────────────────────────────────────────
 
 async function generateWithFallback(prompt) {
+  // MOCK_AI=true means "demo mode": never call Gemini, never burn quota.
+  if (process.env.MOCK_AI === "true") return null;
+
   const client = getClient();
   let lastError;
 
@@ -225,27 +228,14 @@ async function generateWithFallback(prompt) {
 
       return text;
     } catch (err) {
+      // Always try the next model: retirements (404), quota (429), overloaded
+      // models (503) and plain upstream hiccups all show up here, and a single
+      // transient failure should never fail the user's whole request.
       lastError = err;
-
-      // Only retry on quota (429) or model-not-found (404) errors
-      const isRetryable =
-        err.message?.includes("429") ||
-        err.message?.includes("404") ||
-        err.message?.includes("not found");
-
-      if (!isRetryable) break; // Hard failure — don't try other models
     }
   }
 
-  // All models failed — check if demo/mock mode is enabled
-  if (process.env.MOCK_AI === "true") {
-    console.warn(
-      "[AI] All models unavailable — returning MOCK_AI demo response.",
-      lastError?.message?.slice(0, 120),
-    );
-    return null; // Signal to caller to use getMockAnalysis()
-  }
-
+  // All configured models failed.
   // Surface a user-friendly error based on what went wrong
   if (lastError?.message?.includes("429")) {
     const err = new Error(
@@ -256,6 +246,16 @@ async function generateWithFallback(prompt) {
   }
 
   if (lastError?.status === 504) throw lastError; // Re-throw timeout as-is
+
+  // A rejected key fails identically on every model — say so instead of
+  // reporting a generic failure the user cannot act on.
+  if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED|\b40[013]\b/i.test(lastError?.message || "")) {
+    const err = new Error(
+      "Gemini rejected the API key. Check GEMINI_API_KEY in backend/.env is valid.",
+    );
+    err.status = 503;
+    throw err;
+  }
 
   const err = new Error("AI analysis failed. Please try again in a moment.");
   err.status = 502;
