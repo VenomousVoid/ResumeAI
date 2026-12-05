@@ -42,7 +42,7 @@ export default function UploadSection() {
   const [analysis, setAnalysis] = useState(null)
 
   const handleFile = useCallback((selected) => {
-    if (!selected) return
+    if (!selected || isAnalyzing) return
 
     // Client-side PDF check — catches obvious mistakes before hitting the server
     const isPdf =
@@ -66,7 +66,7 @@ export default function UploadSection() {
     setFile(selected)
     setMessage('')
     setAnalysis(null)
-  }, [])
+  }, [isAnalyzing])
 
   const onDrop = useCallback(
     (e) => {
@@ -165,7 +165,8 @@ export default function UploadSection() {
             role="button"
             tabIndex={0}
             aria-label="Upload resume PDF"
-            onClick={() => inputRef.current?.click()}
+            aria-disabled={isAnalyzing}
+            onClick={() => !isAnalyzing && inputRef.current?.click()}
             onKeyDown={(e) => e.key === 'Enter' && inputRef.current?.click()}
             onDragOver={(e) => {
               e.preventDefault()
