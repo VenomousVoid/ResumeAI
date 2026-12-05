@@ -209,8 +209,20 @@ async function generateWithFallback(prompt) {
 
   const client = getClient();
   let lastError;
+  const deadline = Date.now() + AI_TIMEOUT_MS;
 
   for (const modelName of MODELS) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      lastError = Object.assign(
+        new Error(
+          `AI request timed out after ${AI_TIMEOUT_MS / 1000}s. Please try again.`,
+        ),
+        { status: 504 },
+      );
+      break;
+    }
+
     try {
       const model = client.getGenerativeModel({
         model: modelName,
@@ -223,7 +235,7 @@ async function generateWithFallback(prompt) {
       // Wrap the Gemini call in a timeout
       const text = await withTimeout(
         model.generateContent(prompt).then((r) => r.response.text()),
-        AI_TIMEOUT_MS,
+        remainingMs,
       );
 
       return text;
