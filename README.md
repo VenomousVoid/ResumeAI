@@ -4,8 +4,6 @@ An AI-powered resume analyzer that gives instant ATS scoring, formatting feedbac
 
 Built with React, Express.js, and the Gemini API.
 
-![ResumeAI Screenshot](AI-Resume-Analyzer/frontend/src/assets/hero.png)
-
 ---
 
 ## Features
