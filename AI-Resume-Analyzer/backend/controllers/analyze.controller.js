@@ -43,23 +43,7 @@ async function analyzeResume(req, res, next) {
       },
     });
   } catch (error) {
-    // If the error doesn't already have a status, assign one based on context
-    if (!error.status) {
-      if (
-        error.message?.includes("GEMINI_API_KEY") ||
-        error.message?.includes("API key")
-      ) {
-        error.status = 503; // Service Unavailable — config problem
-      } else if (
-        error.message?.includes("extract") ||
-        error.message?.includes("PDF") ||
-        error.message?.includes("text")
-      ) {
-        error.status = 400; // Bad Request — user's file is the problem
-      } else {
-        error.status = 500;
-      }
-    }
+    if (!error.status) error.status = 500;
     next(error); // Hand off to error.middleware.js
   }
 }

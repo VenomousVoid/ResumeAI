@@ -6,8 +6,8 @@
  * a clear message — much better than a cryptic crash later at request time.
  *
  * Why validate at startup?
- *   A missing GEMINI_API_KEY would only surface when the first user uploads
- *   a resume. Catching it at boot means you know instantly when you deploy.
+ *   Catch a missing GEMINI_API_KEY at boot so deployment configuration
+ *   problems are visible before the first resume is submitted.
  */
 
 // MOCK_AI=true returns a sample analysis and never calls Gemini,
@@ -26,8 +26,8 @@ function validateEnv() {
       console.error(`  ✗ ${key} is not set`);
     });
     console.error("");
-    console.error("  Fix: copy backend/.env.example → backend/.env");
-    console.error("  then fill in the missing values.");
+    console.error("  Set the missing variable in your deployment dashboard,");
+    console.error("  or add it to backend/.env for local development.");
     console.error("─────────────────────────────────────────────");
     process.exit(1); // Non-zero exit = deployment platforms mark it as failed
   }

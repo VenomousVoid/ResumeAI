@@ -10,25 +10,92 @@
  * Timeout:
  *   Gemini can occasionally hang. We wrap each call in a Promise.race()
  *   against a timeout so the request never hangs indefinitely.
- *   30 seconds is generous for a resume analysis.
+ *   Requests are bounded to one minute.
  */
 
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { GoogleGenAI } = require("@google/genai");
+const diagnosticsChannel = require("node:diagnostics_channel");
 const { buildResumeAnalysisPrompt } = require("../utils/prompt");
 
-const AI_TIMEOUT_MS = 30_000; // 30 seconds
+const AI_TIMEOUT_MS = 60_000;
+const GEMINI_API_HOST = "generativelanguage.googleapis.com";
+const geminiRequests = new WeakMap();
 
-// Model fallback chain — tries each model in order until one succeeds.
-// The primary is the "-latest" alias: Google retires pinned snapshots
-// (gemini-2.5-flash, 2.0-flash, …) and that alias keeps pointing at the
-// current model. The pinned entries are fallbacks only.
-const MODELS = [
-  ...new Set([
-    process.env.GEMINI_MODEL || "gemini-flash-latest",
-    "gemini-flash-latest",
-    "gemini-flash-lite-latest",
-  ]),
-];
+function installGeminiTransportDiagnostics() {
+  const started = diagnosticsChannel.channel("undici:request:create");
+  const sent = diagnosticsChannel.channel("undici:request:bodySent");
+  const headers = diagnosticsChannel.channel("undici:request:headers");
+  const completed = diagnosticsChannel.channel("undici:request:trailers");
+  const failed = diagnosticsChannel.channel("undici:request:error");
+
+  started.subscribe(({ request }) => {
+    if (request.origin?.toString() !== `https://${GEMINI_API_HOST}`) return;
+    const now = Date.now();
+    geminiRequests.set(request, { startedAt: now });
+    console.info(
+      "[Gemini transport] request initiated",
+      JSON.stringify({
+        method: request.method,
+        path: request.path.split("?")[0],
+        startedAt: new Date(now).toISOString(),
+      }),
+    );
+  });
+
+  sent.subscribe(({ request }) => {
+    const timing = geminiRequests.get(request);
+    if (!timing) return;
+    timing.sentAt = Date.now();
+    console.info(
+      "[Gemini transport] request body sent",
+      JSON.stringify({ elapsedMs: timing.sentAt - timing.startedAt }),
+    );
+  });
+
+  headers.subscribe(({ request, response }) => {
+    const timing = geminiRequests.get(request);
+    if (!timing) return;
+    timing.headersAt = Date.now();
+    timing.status = response.statusCode;
+    console.info(
+      "[Gemini transport] response headers received",
+      JSON.stringify({
+        status: response.statusCode,
+        elapsedMs: timing.headersAt - timing.startedAt,
+      }),
+    );
+  });
+
+  completed.subscribe(({ request }) => {
+    const timing = geminiRequests.get(request);
+    if (!timing) return;
+    console.info(
+      "[Gemini transport] response body completed",
+      JSON.stringify({
+        status: timing.status,
+        elapsedMs: Date.now() - timing.startedAt,
+      }),
+    );
+    geminiRequests.delete(request);
+  });
+
+  failed.subscribe(({ request, error }) => {
+    const timing = geminiRequests.get(request);
+    if (!timing) return;
+    console.error(
+      "[Gemini transport] request failed",
+      JSON.stringify({
+        elapsedMs: Date.now() - timing.startedAt,
+        errorName: error?.name,
+        errorCode: error?.code,
+        aborted: error?.name === "AbortError" || error?.code === "UND_ERR_ABORTED",
+      }),
+    );
+    geminiRequests.delete(request);
+  });
+}
+
+installGeminiTransportDiagnostics();
 
 // ─── Mock response (demo mode) ───────────────────────────────────────────────
 
@@ -62,13 +129,14 @@ function getClient() {
   // in case someone calls this function in isolation (e.g. tests).
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey?.trim()) {
-    const err = new Error(
-      "GEMINI_API_KEY is not set. Add it to backend/.env (see .env.example).",
-    );
+    const err = new Error("GEMINI_API_KEY is not configured on the backend.");
     err.status = 503;
     throw err;
   }
-  return new GoogleGenerativeAI(apiKey);
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { retryOptions: { attempts: 1 } },
+  });
 }
 
 // ─── JSON parsing helpers ─────────────────────────────────────────────────────
@@ -181,15 +249,20 @@ function isValidAnalysis(analysis) {
  */
 function withTimeout(operation, ms) {
   const controller = new AbortController();
+  const startedAt = Date.now();
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => {
+      console.error(
+        "[Gemini] client timeout reached",
+        JSON.stringify({ elapsedMs: Date.now() - startedAt }),
+      );
       reject(
         Object.assign(
           new Error(
             `AI request timed out after ${ms / 1000}s. Please try again.`,
           ),
-          { status: 504 },
+          { status: 504, code: "AI_TIMEOUT" },
         ),
       );
       controller.abort();
@@ -201,6 +274,73 @@ function withTimeout(operation, ms) {
   return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
 }
 
+function getGeminiStatus(err) {
+  const status = Number(err?.status ?? err?.statusCode);
+  if (Number.isInteger(status) && status >= 400 && status <= 599) {
+    return status;
+  }
+
+  const code = String(err?.code ?? err?.error?.status ?? "").toUpperCase();
+  return {
+    INVALID_ARGUMENT: 400,
+    UNAUTHENTICATED: 401,
+    API_KEY_INVALID: 401,
+    PERMISSION_DENIED: 403,
+    NOT_FOUND: 404,
+    RESOURCE_EXHAUSTED: 429,
+  }[code] || 0;
+}
+
+function toGeminiError(err) {
+  const upstreamStatus = getGeminiStatus(err);
+  const status = [400, 401, 403, 404, 429, 500, 502, 503, 504].includes(
+    upstreamStatus,
+  )
+    ? upstreamStatus
+    : 502;
+  const messages = {
+    400: "Gemini rejected the analysis request.",
+    401: "Gemini authentication failed. Verify GEMINI_API_KEY on the backend.",
+    403: "Gemini denied access. Check the API key permissions and project configuration.",
+    404: "The configured Gemini model was not found or is unavailable.",
+    429: "Gemini quota exceeded. Please try again later.",
+    500: "Gemini encountered an internal service error.",
+    502: "Gemini returned an unexpected response.",
+    503: "Gemini is temporarily unavailable. Please try again later.",
+    504: "Gemini's upstream request deadline expired.",
+  };
+  const apiKey = process.env.GEMINI_API_KEY;
+  let upstreamMessage = String(err?.message || "Unknown Gemini API error");
+  upstreamMessage = upstreamMessage
+    .replaceAll(apiKey || "\u0000", "[REDACTED]")
+    .slice(0, 1000);
+  const upstreamCode =
+    typeof err?.code === "string" || typeof err?.code === "number"
+      ? err.code
+      : undefined;
+
+  return Object.assign(new Error(messages[status]), {
+    status,
+    upstreamDetails: {
+      status: upstreamStatus || undefined,
+      code: upstreamCode,
+      message: upstreamMessage,
+    },
+  });
+}
+
+function isRetryableGeminiError(err) {
+  const status = getGeminiStatus(err);
+  if ([500, 502, 503].includes(status)) return true;
+  return [
+    "ECONNRESET",
+    "ECONNREFUSED",
+    "EAI_AGAIN",
+    "ENOTFOUND",
+    "ETIMEDOUT",
+  ].includes(String(err?.code || "").toUpperCase());
+}
+
 // ─── Model fallback chain ─────────────────────────────────────────────────────
 
 async function generateWithFallback(prompt) {
@@ -208,73 +348,100 @@ async function generateWithFallback(prompt) {
   if (process.env.MOCK_AI === "true") return null;
 
   const client = getClient();
-  let lastError;
+  const models = [
+    ...new Set([
+      process.env.GEMINI_MODEL || "gemini-3.8-flash",
+      "gemini-flash-latest",
+      "gemini-flash-lite-latest",
+    ]),
+  ];
   const deadline = Date.now() + AI_TIMEOUT_MS;
+  let lastModelError;
 
-  for (const modelName of MODELS) {
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) {
-      lastError = Object.assign(
-        new Error(
-          `AI request timed out after ${AI_TIMEOUT_MS / 1000}s. Please try again.`,
-        ),
-        { status: 504 },
-      );
-      break;
+  for (const modelName of models) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        throw Object.assign(
+          new Error(
+            `AI request timed out after ${AI_TIMEOUT_MS / 1000}s. Please try again.`,
+          ),
+          { status: 504, code: "AI_TIMEOUT" },
+        );
+      }
+
+      const startedAt = new Date().toISOString();
+      const startedAtMs = Date.now();
+      const promptCharacters = prompt.length;
+      const approximatePromptTokens = Math.ceil(promptCharacters / 4);
+      try {
+        console.info(
+          "[Gemini] generation started",
+          JSON.stringify({
+            model: modelName,
+            startedAt,
+            timeoutMs: remainingMs,
+            promptCharacters,
+            approximatePromptTokens,
+          }),
+        );
+
+        const response = await withTimeout(
+          (signal) =>
+            client.models.generateContent({
+              model: modelName,
+              contents: prompt,
+              config: {
+                responseMimeType: "application/json",
+                abortSignal: signal,
+              },
+            }),
+          remainingMs,
+        );
+        console.info(
+          "[Gemini] generation completed",
+          JSON.stringify({
+            model: modelName,
+            startedAt,
+            elapsedMs: Date.now() - startedAtMs,
+          }),
+        );
+        return response.text || "";
+      } catch (err) {
+        console.error(
+          "[Gemini] generation failed",
+          JSON.stringify({
+            model: modelName,
+            startedAt,
+            elapsedMs: Date.now() - startedAtMs,
+            status: getGeminiStatus(err) || undefined,
+            code: err.code,
+            timedOut: err.code === "AI_TIMEOUT",
+          }),
+        );
+        if (err.code === "AI_TIMEOUT") throw err;
+
+        // Only model-not-found advances the fallback chain; quota and auth
+        // failures are terminal, and transient upstream failures get one retry.
+        if (getGeminiStatus(err) === 404) {
+          lastModelError = err;
+          break;
+        }
+        if (attempt === 0 && isRetryableGeminiError(err)) {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          continue;
+        }
+        throw toGeminiError(err);
+      }
     }
-
-    try {
-      const model = client.getGenerativeModel({
-        model: modelName,
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.4,
-        },
-      });
-
-      // Wrap the Gemini call in a timeout
-      const text = await withTimeout(
-        (signal) =>
-          model
-            .generateContent(prompt, { signal })
-            .then((r) => r.response.text()),
-        remainingMs,
-      );
-
-      return text;
-    } catch (err) {
-      // Always try the next model: retirements (404), quota (429), overloaded
-      // models (503) and plain upstream hiccups all show up here, and a single
-      // transient failure should never fail the user's whole request.
-      lastError = err;
-    }
   }
 
-  // All configured models failed.
-  // Surface a user-friendly error based on what went wrong
-  if (lastError?.message?.includes("429")) {
-    const err = new Error(
-      "Gemini API quota exceeded. Please wait a minute and try again, or enable MOCK_AI=true in .env for demo mode.",
-    );
-    err.status = 429;
-    throw err;
-  }
-
-  if (lastError?.status === 504) throw lastError; // Re-throw timeout as-is
-
-  // A rejected key fails identically on every model — say so instead of
-  // reporting a generic failure the user cannot act on.
-  if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED|\b40[013]\b/i.test(lastError?.message || "")) {
-    const err = new Error(
-      "Gemini rejected the API key. Check GEMINI_API_KEY in backend/.env is valid.",
-    );
-    err.status = 503;
-    throw err;
-  }
-
-  const err = new Error("AI analysis failed. Please try again in a moment.");
-  err.status = 502;
-  throw err;
+  throw toGeminiError(
+    lastModelError || {
+      status: 404,
+      message: `None of the configured models are available: ${models.join(", ")}`,
+    },
+  );
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────

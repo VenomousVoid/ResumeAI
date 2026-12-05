@@ -29,6 +29,9 @@ function errorHandler(err, req, res, _next) {
       console.error(err.stack);
     }
   }
+  if (err.upstreamDetails) {
+    console.error("[Gemini upstream]", JSON.stringify(err.upstreamDetails));
+  }
 
   // What the client receives:
   //   4xx → the real message (it's the user's fault, they need to know why)

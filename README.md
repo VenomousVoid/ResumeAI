@@ -25,7 +25,7 @@ Built with React, Express.js, and the Gemini API.
 |---|---|
 | Frontend | React 19, Tailwind CSS 4, Vite 8 |
 | Backend | Node.js, Express 5 |
-| AI | Google Gemini API (`gemini-flash-latest` by default) |
+| AI | Google Gemini API (`gemini-3.8-flash` by default) |
 | PDF Parsing | `pdf-parse` v2 |
 | File Upload | Multer (memory storage) |
 | Rate Limiting | `express-rate-limit` |
@@ -130,7 +130,7 @@ Open [http://localhost:5173](http://localhost:5173), upload a PDF resume, and cl
 | `NODE_ENV` | No | `development` | Set to `production` on the server |
 | `PORT` | No | `5000` | Port the server listens on |
 | `FRONTEND_URL` | No | `http://localhost:5173` | Allowed CORS origin(s) — comma-separated for multiple |
-| `GEMINI_MODEL` | No | `gemini-flash-latest` | Override the default Gemini model |
+| `GEMINI_MODEL` | No | `gemini-3.8-flash` | Override the default Gemini model |
 | `MOCK_AI` | No | — | Set to `true` to skip Gemini and return sample data |
 
 *Required unless `MOCK_AI=true`.
@@ -186,12 +186,13 @@ Analyzes a resume PDF.
 **Error responses:**
 | Status | Cause |
 |---|---|
-| `400` | No file, wrong file type, file too large, corrupted or password-protected PDF |
+| `400` | Invalid request, unsupported file, file too large, or unreadable PDF |
 | `422` | PDF contains fewer than 50 characters of readable text (for example, a scanned image PDF) |
-| `429` | Rate limit exceeded (10 analyses / 15 min per IP) |
-| `502` | Gemini returned an unreadable response |
-| `503` | Gemini credentials or configuration are unavailable |
-| `504` | Gemini request timed out (30s limit) |
+| `429` | Rate limit exceeded (10 analyses / 15 min per IP) or Gemini quota exhausted |
+| `401` / `403` | Gemini authentication or permission failure |
+| `404` | Configured Gemini model is not found or available |
+| `500` / `502` / `503` | Gemini upstream service failure or malformed response |
+| `504` | Gemini request timed out (60s limit) |
 
 ---
 
@@ -209,7 +210,7 @@ Analyzes a resume PDF.
 
 ## Deployment
 
-The frontend is a static Vite site; the backend is a separate Node.js service. For a Render/Railway backend, set the service root to `AI-Resume-Analyzer/backend`, install with `npm install`, and start with `npm start`. Configure `GEMINI_API_KEY` and `FRONTEND_URL` in the hosting dashboard; the platform can provide `PORT`.
+The frontend is a static Vite site; the backend is a separate Node.js service. For a Render/Railway backend, set the service root to `AI-Resume-Analyzer/backend`, install with `npm install`, and start with `npm start`. Configure `GEMINI_API_KEY`, `NODE_ENV=production`, and `FRONTEND_URL` in the hosting dashboard; the platform provides `PORT`. Production does not require a local `.env` file.
 
 For Vercel, set the project root to `AI-Resume-Analyzer/frontend`, build with `npm run build`, and publish `dist`. Set `VITE_API_URL` to the backend's full origin (no trailing slash). Vite embeds this value at build time, so rebuild after changing it. Set `FRONTEND_URL` on the backend to the deployed frontend origin so CORS allows the browser request.
 
