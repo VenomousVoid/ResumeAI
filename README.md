@@ -27,7 +27,7 @@ Built with React, Express.js, and the Gemini API.
 |---|---|
 | Frontend | React 19, Tailwind CSS 4, Vite 8 |
 | Backend | Node.js, Express 5 |
-| AI | Google Gemini API (`gemini-2.5-flash`) |
+| AI | Google Gemini API (`gemini-flash-latest` by default) |
 | PDF Parsing | `pdf-parse` v2 |
 | File Upload | Multer (memory storage) |
 | Rate Limiting | `express-rate-limit` |
@@ -37,45 +37,38 @@ Built with React, Express.js, and the Gemini API.
 ## Project Structure
 
 ```
-AI-Resume-Analyzer/
-├── backend/
-│   ├── config/
-│   │   └── env.js                  # Startup env variable validation
-│   ├── controllers/
-│   │   └── analyze.controller.js   # Request handler — orchestrates PDF → AI → response
-│   ├── middleware/
-│   │   ├── error.middleware.js     # Centralized error handler
-│   │   ├── rateLimit.middleware.js # Global + per-route rate limiters
-│   │   └── upload.middleware.js    # Multer config + MIME + magic byte validation
-│   ├── routes/
-│   │   ├── analyze.routes.js       # POST /api/analyze
-│   │   └── health.routes.js        # GET  /api/health
-│   ├── services/
-│   │   ├── ai.service.js           # Gemini integration, fallback chain, JSON parsing
-│   │   └── pdf.service.js          # PDF text extraction
-│   ├── utils/
-│   │   └── prompt.js               # Gemini prompt template
-│   ├── .env.example
-│   └── server.js                   # Express app entry point
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── layout/             # Navbar, Footer
-│   │   │   ├── sections/           # Hero, UploadSection, AnalysisResults, ...
-│   │   │   └── ui/                 # Button, FeatureCard, GlowBackground, ...
-│   │   ├── config/
-│   │   │   └── api.js              # Backend URL config
-│   │   ├── utils/
-│   │   │   └── mapAnalysis.js      # API response normalizer
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── .env.example
-│   └── vite.config.js
-│
-├── DEPLOYMENT.md                   # Full deployment guide (Vercel + Render)
-└── README.md
+.
+├── README.md
+├── .gitignore
+└── AI-Resume-Analyzer/
+    ├── backend/
+    │   ├── config/
+    │   │   └── env.js              # Startup env variable validation
+    │   ├── controllers/
+    │   │   └── analyze.controller.js
+    │   ├── middleware/
+    │   │   ├── error.middleware.js
+    │   │   ├── rateLimit.middleware.js
+    │   │   └── upload.middleware.js
+    │   ├── routes/
+    │   │   ├── analyze.routes.js
+    │   │   └── health.routes.js
+    │   ├── services/
+    │   │   ├── ai.service.js
+    │   │   └── pdf.service.js
+    │   ├── utils/prompt.js
+    │   ├── .env.example
+    │   └── server.js
+    └── frontend/
+        ├── public/
+        ├── src/
+        │   ├── components/
+        │   ├── config/api.js       # Backend URL config
+        │   ├── utils/mapAnalysis.js
+        │   ├── App.jsx
+        │   └── main.jsx
+        ├── .env.example
+        └── vite.config.js
 ```
 
 ---
@@ -84,20 +77,19 @@ AI-Resume-Analyzer/
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.19+ or 22.12+
 - A [Google Gemini API key](https://aistudio.google.com/apikey) (free tier works)
 
 ### 1. Clone the repo
 
 ```bash
 git clone https://github.com/your-username/AI-Resume-Analyzer.git
-cd AI-Resume-Analyzer
 ```
 
 ### 2. Set up the backend
 
 ```bash
-cd backend
+cd AI-Resume-Analyzer/backend
 npm install
 cp .env.example .env
 ```
@@ -115,18 +107,18 @@ npm run dev
 # Server running at http://localhost:5000
 ```
 
-### 3. Set up the frontend
+### 3. Set up the frontend in a second terminal
 
 ```bash
-cd ../frontend
+cd AI-Resume-Analyzer/frontend
 npm install
 cp .env.example .env
-# VITE_API_URL=http://localhost:5000  ← already set correctly
 npm run dev
 # App running at http://localhost:5173
 ```
 
 Open [http://localhost:5173](http://localhost:5173), upload a PDF resume, and click **Analyze resume**.
+`VITE_API_URL` defaults to `http://localhost:5000`, so no frontend `.env` edit is needed for local use.
 
 ---
 
@@ -136,18 +128,20 @@ Open [http://localhost:5173](http://localhost:5173), upload a PDF resume, and cl
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `GEMINI_API_KEY` | **Yes** | — | Google AI Studio API key |
+| `GEMINI_API_KEY` | Yes* | — | Google AI Studio API key |
 | `NODE_ENV` | No | `development` | Set to `production` on the server |
 | `PORT` | No | `5000` | Port the server listens on |
 | `FRONTEND_URL` | No | `http://localhost:5173` | Allowed CORS origin(s) — comma-separated for multiple |
-| `GEMINI_MODEL` | No | `gemini-2.5-flash` | Override the default Gemini model |
+| `GEMINI_MODEL` | No | `gemini-flash-latest` | Override the default Gemini model |
 | `MOCK_AI` | No | — | Set to `true` to skip Gemini and return sample data |
+
+*Required unless `MOCK_AI=true`.
 
 ### Frontend (`frontend/.env`)
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `VITE_API_URL` | **Yes** | `http://localhost:5000` | Full URL of the backend API |
+| `VITE_API_URL` | No | `http://localhost:5000` | Full URL of the backend API |
 
 ---
 
@@ -198,7 +192,7 @@ Analyzes a resume PDF.
 | `422` | PDF parsed but contained no readable text (scanned image PDF) |
 | `429` | Rate limit exceeded (10 analyses / 15 min per IP) |
 | `502` | Gemini returned an unreadable response |
-| `503` | `GEMINI_API_KEY` is not configured |
+| `503` | Gemini credentials or configuration are unavailable |
 | `504` | Gemini request timed out (30s limit) |
 
 ---
@@ -214,6 +208,12 @@ Analyzes a resume PDF.
 - **Error sanitization** — In production, 500 errors return a generic message. Internal details stay in server logs only.
 
 ---
+
+## Deployment
+
+The frontend is a static Vite site; the backend is a separate Node.js service. For a Render/Railway backend, set the service root to `AI-Resume-Analyzer/backend`, install with `npm install`, and start with `npm start`. Configure `GEMINI_API_KEY` and `FRONTEND_URL` in the hosting dashboard; the platform can provide `PORT`.
+
+For Vercel, set the project root to `AI-Resume-Analyzer/frontend`, build with `npm run build`, and publish `dist`. Set `VITE_API_URL` to the backend's full origin (no trailing slash). Vite embeds this value at build time, so rebuild after changing it. Set `FRONTEND_URL` on the backend to the deployed frontend origin so CORS allows the browser request.
 
 ## Demo Mode
 
