@@ -55,10 +55,10 @@ export default function UploadSection() {
       return
     }
 
-    // 5 MB client-side guard (matches backend limit)
-    const MAX_SIZE = 5 * 1024 * 1024
+    // 4 MB client-side guard (matches backend limit)
+    const MAX_SIZE = 4 * 1024 * 1024
     if (selected.size > MAX_SIZE) {
-      setMessage('File is too large. Maximum size is 5MB.')
+      setMessage('File is too large. Maximum size is 4MB.')
       setMessageType('error')
       return
     }
@@ -216,7 +216,7 @@ export default function UploadSection() {
                   Drag & drop your resume here
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  or click to browse · PDF only, up to 5MB
+                  or click to browse · PDF only, up to 4MB
                 </p>
               </>
             )}

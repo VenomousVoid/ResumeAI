@@ -354,16 +354,27 @@ function toGeminiError(err, sensitiveContent = []) {
   ).slice(0, 1000);
   const details = redactSensitive(apiError?.details, sensitiveValues);
 
-  return Object.assign(new Error(messages[status]), {
-    status,
-    upstreamDetails: {
-      httpStatus: upstreamStatus || undefined,
-      googleApiCode: apiError?.code,
-      googleApiStatus: apiError?.status,
+  console.error(
+    "[Gemini upstream]",
+    JSON.stringify({
+      status: upstreamStatus || undefined,
       message: upstreamMessage,
-      details,
+    }),
+  );
+
+  return Object.assign(
+    new Error(messages[status]),
+    {
+      status,
+      upstreamDetails: {
+        httpStatus: upstreamStatus || undefined,
+        googleApiCode: apiError?.code,
+        googleApiStatus: apiError?.status,
+        message: upstreamMessage,
+        details,
+      },
     },
-  });
+  );
 }
 
 function isRetryableGeminiError(err) {

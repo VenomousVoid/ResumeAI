@@ -30,7 +30,7 @@ const IS_PROD = process.env.NODE_ENV === "production";
 // ─── CORS ────────────────────────────────────────────────────────────────────
 // Build the list of allowed origins from environment variables.
 // In development: localhost:5173 is always allowed.
-// In production:  set FRONTEND_URL to your deployed Vercel URL.
+// In production: set FRONTEND_URL to your deployed frontend origin.
 //
 // Why not use "*" (allow all)?
 //   Wildcard CORS means ANY website can call your API — including malicious ones.

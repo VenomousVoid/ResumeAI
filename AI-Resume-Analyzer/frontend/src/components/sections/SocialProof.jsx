@@ -2,7 +2,7 @@ const steps = [
   {
     number: '01',
     title: 'Choose a PDF',
-    description: 'Upload a resume up to 5 MB.',
+    description: 'Upload a resume up to 4 MB.',
   },
   {
     number: '02',

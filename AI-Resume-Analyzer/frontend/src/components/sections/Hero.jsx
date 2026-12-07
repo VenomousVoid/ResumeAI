@@ -28,7 +28,7 @@ export default function Hero() {
           </div>
 
           <p className="text-sm text-muted-foreground">
-            PDF only · Up to 5 MB · No account required
+            PDF only · Up to 4 MB · No account required
           </p>
         </div>
 

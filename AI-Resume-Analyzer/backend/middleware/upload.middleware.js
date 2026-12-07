@@ -21,7 +21,7 @@
 
 const multer = require("multer");
 
-const MAX_FILE_SIZE_MB = 5;
+const MAX_FILE_SIZE_MB = 4;
 const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 // PDF magic bytes: the first 4 bytes of every valid PDF are %PDF (0x25 0x50 0x44 0x46)
@@ -82,10 +82,9 @@ function uploadResume(req, res, next) {
     // Multer-specific errors (file too large, unexpected field, etc.)
     if (err instanceof multer.MulterError) {
       if (err.code === "LIMIT_FILE_SIZE") {
-        return res.status(400).json({
-          success: false,
-          message: `File too large. Maximum allowed size is ${MAX_FILE_SIZE_MB}MB.`,
-        });
+        err.status = 413;
+        err.message = `File too large. Maximum allowed size is ${MAX_FILE_SIZE_MB}MB.`;
+        return next(err);
       }
       return res.status(400).json({
         success: false,

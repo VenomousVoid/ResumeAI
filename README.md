@@ -127,9 +127,8 @@ Open [http://localhost:5173](http://localhost:5173), upload a PDF resume, and cl
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `GEMINI_API_KEY` | Yes* | — | Google AI Studio API key |
-| `NODE_ENV` | No | `development` | Set to `production` on the server |
-| `PORT` | No | `5000` | Port the server listens on |
 | `FRONTEND_URL` | No | `http://localhost:5173` | Allowed CORS origin(s) — comma-separated for multiple |
+| `TRUST_PROXY` | No | `1` | Number of trusted proxy hops |
 | `GEMINI_MODEL` | No | `gemini-3.8-flash` | Override the default Gemini model |
 | `MOCK_AI` | No | — | Set to `true` to skip Gemini and return sample data |
 
@@ -165,7 +164,7 @@ Analyzes a resume PDF.
 **Request:** `multipart/form-data`
 | Field | Type | Description |
 |---|---|---|
-| `resume` | File (PDF) | The resume to analyze. Max 5MB. |
+| `resume` | File (PDF) | The resume to analyze. Max 4MB. |
 
 **Success response (`200`):**
 ```json
@@ -186,7 +185,8 @@ Analyzes a resume PDF.
 **Error responses:**
 | Status | Cause |
 |---|---|
-| `400` | Invalid request, unsupported file, file too large, or unreadable PDF |
+| `400` | Invalid request, unsupported file, or unreadable PDF |
+| `413` | Uploaded file exceeds the 4MB limit |
 | `422` | PDF contains fewer than 50 characters of readable text (for example, a scanned image PDF) |
 | `429` | Rate limit exceeded (10 analyses / 15 min per IP) or Gemini quota exhausted |
 | `401` / `403` | Gemini authentication or permission failure |
@@ -201,18 +201,12 @@ Analyzes a resume PDF.
 - **CORS** — Only the configured `FRONTEND_URL` origin is allowed. Wildcard `*` is never used.
 - **Rate limiting** — 200 req/15 min globally; 10 analyses/15 min on the analyze endpoint.
 - **File validation** — Three layers: browser `accept` attribute → Multer MIME filter → PDF magic byte check (`%PDF` header). A renamed `.exe` or `.jpg` is rejected.
-- **File size** — Hard 5MB limit enforced by Multer before the buffer is read.
+- **File size** — Hard 4MB limit enforced by Multer before the buffer is read.
 - **Memory storage** — Files are held in RAM only, never written to disk. No cleanup needed.
 - **Env validation** — Server refuses to start if `GEMINI_API_KEY` is missing.
 - **Error sanitization** — In production, 500 errors return a generic message. Internal details stay in server logs only.
 
 ---
-
-## Deployment
-
-The frontend is a static Vite site; the backend is a separate Node.js service. For a Render/Railway backend, set the service root to `AI-Resume-Analyzer/backend`, install with `npm install`, and start with `npm start`. Configure `GEMINI_API_KEY`, `NODE_ENV=production`, and `FRONTEND_URL` in the hosting dashboard; the platform provides `PORT`. Production does not require a local `.env` file.
-
-For Vercel, set the project root to `AI-Resume-Analyzer/frontend`, build with `npm run build`, and publish `dist`. Set `VITE_API_URL` to the backend's full origin (no trailing slash). Vite embeds this value at build time, so rebuild after changing it. Set `FRONTEND_URL` on the backend to the deployed frontend origin so CORS allows the browser request.
 
 ## Demo Mode
 
