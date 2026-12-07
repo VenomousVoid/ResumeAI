@@ -8,12 +8,16 @@
     "start": "node server.js",
     "test": "node --test"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
     "@google/genai": "^1.52.0",
+    "@netlify/server": "^0.1.6",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",

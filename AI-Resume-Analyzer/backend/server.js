@@ -22,8 +22,8 @@ const analyzeRoutes = require("./routes/analyze.routes");
 const errorHandler = require("./middleware/error.middleware");
 
 const app = express();
-// Render adds one trusted proxy hop; do not trust arbitrary forwarded chains.
-app.set("trust proxy", 1);
+const TRUST_PROXY = Number(process.env.TRUST_PROXY ?? 1);
+app.set("trust proxy", TRUST_PROXY);
 const PORT = process.env.PORT || 5000;
 const IS_PROD = process.env.NODE_ENV === "production";
 
@@ -36,17 +36,27 @@ const IS_PROD = process.env.NODE_ENV === "production";
 //   Wildcard CORS means ANY website can call your API — including malicious ones.
 //   Restricting to known origins is a simple, effective security layer.
 
-const allowedOrigins = [
+const allowedOrigins = new Set([
   "http://localhost:5173",
   "http://localhost:4173", // vite preview
-];
+]);
 
 if (process.env.FRONTEND_URL) {
-  // Support comma-separated list: FRONTEND_URL=https://myapp.vercel.app,https://staging.vercel.app
   process.env.FRONTEND_URL.split(",")
-    .map((u) => u.trim())
+    .map((url) => url.trim())
     .filter(Boolean)
-    .forEach((u) => allowedOrigins.push(u));
+    .forEach((value) => {
+      let url;
+      try {
+        url = new URL(value);
+      } catch {
+        throw new Error(`Invalid FRONTEND_URL entry: ${value}`);
+      }
+      if (!["http:", "https:"].includes(url.protocol)) {
+        throw new Error(`FRONTEND_URL must use HTTP or HTTPS: ${value}`);
+      }
+      allowedOrigins.add(url.origin);
+    });
 }
 
 app.use(
@@ -54,8 +64,12 @@ app.use(
     origin(origin, callback) {
       // Allow requests with no origin (curl, Postman, server-to-server)
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      callback(new Error(`CORS: origin '${origin}' is not allowed`));
+      if (allowedOrigins.has(origin)) return callback(null, true);
+      callback(
+        Object.assign(new Error("Origin is not allowed by CORS."), {
+          status: 403,
+        }),
+      );
     },
     methods: ["GET", "POST"],
   }),
@@ -98,7 +112,7 @@ function startServer() {
     console.log(`✓ Health check:  GET  http://localhost:${PORT}/api/health`);
     console.log(`✓ Analyze API:   POST http://localhost:${PORT}/api/analyze`);
     console.log(`✓ Environment:   ${IS_PROD ? "production" : "development"}`);
-    console.log(`✓ Allowed origins: ${allowedOrigins.join(", ")}`);
+    console.log(`✓ Allowed origins: ${[...allowedOrigins].join(", ")}`);
   });
 }
 

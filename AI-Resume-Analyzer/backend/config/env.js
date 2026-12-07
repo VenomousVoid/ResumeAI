@@ -17,6 +17,7 @@ const REQUIRED_VARS =
 
 function validateEnv() {
   const missing = REQUIRED_VARS.filter((key) => !process.env[key]?.trim());
+  const trustProxy = process.env.TRUST_PROXY;
 
   if (missing.length > 0) {
     console.error("─────────────────────────────────────────────");
@@ -30,6 +31,16 @@ function validateEnv() {
     console.error("  or add it to backend/.env for local development.");
     console.error("─────────────────────────────────────────────");
     process.exit(1); // Non-zero exit = deployment platforms mark it as failed
+  }
+
+  if (
+    trustProxy !== undefined &&
+    (!/^\d+$/.test(trustProxy.trim()) || !Number.isSafeInteger(Number(trustProxy)))
+  ) {
+    console.error(
+      "  STARTUP ERROR: TRUST_PROXY must be a non-negative integer number of trusted proxy hops.",
+    );
+    process.exit(1);
   }
 }
 
