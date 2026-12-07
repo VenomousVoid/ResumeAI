@@ -13,7 +13,6 @@
  *   Requests are bounded to one minute.
  */
 
-const { GoogleGenAI } = require("@google/genai");
 const diagnosticsChannel = require("node:diagnostics_channel");
 const { buildResumeAnalysisPrompt } = require("../utils/prompt");
 
@@ -125,6 +124,8 @@ function getMockAnalysis() {
 // ─── Gemini client ────────────────────────────────────────────────────────────
 
 function getClient() {
+  const { GoogleGenAI } = require("@google/genai");
+
   // API key is validated at startup by config/env.js, but we guard here too
   // in case someone calls this function in isolation (e.g. tests).
   const apiKey = process.env.GEMINI_API_KEY;

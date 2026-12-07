@@ -5,12 +5,9 @@
  * Output: plain text string for the AI prompt
  *
  * Why a minimum text length?
- *   Scanned/image-only PDFs contain no machine-readable text — pdf-parse
- *   returns an empty or near-empty string. We reject these early with a
- *   clear message rather than sending garbage to Gemini.
+ *   Scanned/image-only PDFs contain no machine-readable text. We reject
+ *   these early with a clear message rather than sending garbage to Gemini.
  */
-
-const { PDFParse } = require("pdf-parse");
 
 const MIN_TEXT_LENGTH = 50; // Characters — anything less is likely a blank/image PDF
 
@@ -22,41 +19,31 @@ async function extractTextFromPdf(buffer) {
     throw err;
   }
 
-  let parser;
   try {
-    parser = new PDFParse({ data: buffer });
-    const result = await parser.getText();
-    const text = (result.text || "").trim();
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(buffer));
+    const { text } = await extractText(pdf, { mergePages: true });
+    const normalizedText = (text || "").trim();
 
-    if (text.length < MIN_TEXT_LENGTH) {
+    if (normalizedText.length < MIN_TEXT_LENGTH) {
       const err = new Error(
-        "Could not extract readable text from this PDF. " +
-          "Please use a text-based PDF (not a scanned image-only file).",
+        "This PDF has no readable text. Please upload a text-based PDF instead of a scanned image.",
       );
       err.status = 422; // Unprocessable Entity — file is valid PDF but unusable
       throw err;
     }
 
-    return text;
+    return normalizedText;
   } catch (err) {
     // Re-throw errors we already created with a status
     if (err.status) throw err;
 
-    // pdf-parse parse errors (corrupted/password-protected PDF)
+    // PDF parse errors include corrupt, password-protected, and unreadable files.
     const wrapped = new Error(
       "Failed to read the PDF. Make sure it is not password-protected or corrupted.",
     );
     wrapped.status = 400;
     throw wrapped;
-  } finally {
-    // Always release the parser's resources, even if an error occurred
-    if (parser) {
-      try {
-        await parser.destroy();
-      } catch {
-        // Ignore destroy errors — they don't affect the response
-      }
-    }
   }
 }
 

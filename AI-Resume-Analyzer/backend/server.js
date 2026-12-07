@@ -8,7 +8,7 @@
  */
 
 // Load .env FIRST — so process.env.* is available for everything below
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
 
 // Validate required env vars before starting — exits with a clear message if missing
 const { validateEnv } = require("./config/env");

@@ -26,7 +26,7 @@ Built with React, Express.js, and the Gemini API.
 | Frontend | React 19, Tailwind CSS 4, Vite 8 |
 | Backend | Node.js, Express 5 |
 | AI | Google Gemini API (`gemini-3.8-flash` by default) |
-| PDF Parsing | `pdf-parse` v2 |
+| PDF Parsing | `unpdf` |
 | File Upload | Multer (memory storage) |
 | Rate Limiting | `express-rate-limit` |
 
@@ -229,7 +229,7 @@ The backend will return a realistic sample analysis without calling Gemini at al
    → validates MIME type + magic bytes
    → stores buffer in memory (no disk write)
         │
-3. pdf-parse extracts plain text from the buffer
+3. unpdf extracts plain text from the buffer
         │
 4. Text is injected into a structured Gemini prompt
    requesting strict JSON output
