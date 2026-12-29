@@ -1,5 +1,4 @@
 import FeatureCard from '../ui/FeatureCard'
-import SectionHeading from '../ui/SectionHeading'
 
 const features = [
   {
@@ -46,22 +45,25 @@ const features = [
 
 export default function Features() {
   return (
-    <section id="features" className="py-16 md:py-24">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading
-          eyebrow="Features"
-          title="Everything you need to stand out"
-          description="Clear, practical feedback based on the content in your PDF."
-          className="mb-10"
-        />
+    <section id="features" className="px-5 py-20 sm:px-8 md:py-28 lg:px-[5%]">
+      <div className="mx-auto max-w-[1280px]">
+        <div className="mb-10 max-w-3xl sm:mb-14">
+          <h2 className="font-display text-4xl font-bold leading-tight tracking-[-0.035em] sm:text-5xl">
+            Everything you need to stand out
+          </h2>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+            Clear, practical feedback based on the content in your PDF.
+          </p>
+        </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {features.map((feature) => (
+        <div className="grid gap-6 lg:grid-cols-12">
+          {features.map((feature, index) => (
             <FeatureCard
               key={feature.title}
               icon={feature.icon}
               title={feature.title}
               description={feature.description}
+              index={index}
             />
           ))}
         </div>

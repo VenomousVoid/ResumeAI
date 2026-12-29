@@ -1,82 +1,48 @@
-import { useState, useEffect } from 'react'
-import Button from '../ui/Button'
-
-const navLinks = [
-  { label: 'Upload', href: '#upload' },
-  { label: 'Features', href: '#features' },
-]
-
-export default function Navbar() {
-  const [activeSection, setActiveSection] = useState('')
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrollPosition = window.scrollY + 150 // adjusted offset for active section highlighting
-      
-      let active = ''
-      for (const link of navLinks) {
-        const id = link.href.substring(1)
-        const el = document.getElementById(id)
-        if (el) {
-          const top = el.offsetTop
-          const height = el.offsetHeight
-          if (scrollPosition >= top && scrollPosition < top + height) {
-            active = link.href
-            break
-          }
-        }
-      }
-      
-      // If we are near the top, reset active state
-      if (window.scrollY < 120) {
-        active = ''
-      }
-      
-      setActiveSection(active)
-    }
-
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    handleScroll()
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+export default function Navbar({ theme, onToggleTheme }) {
+  const isDark = theme === 'dark'
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur">
-      <nav aria-label="Main navigation" className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <a href="#main-content" className="group flex shrink-0 items-center gap-2.5 text-primary">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-background transition-colors group-hover:bg-secondary">
+    <header className="absolute inset-x-0 top-0 z-30 border-b-[3px] border-ink bg-background/90">
+      <nav
+        aria-label="Main navigation"
+        className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-[5%]"
+      >
+        <a
+          href="#main-content"
+          className="flex items-center gap-3 text-foreground"
+          aria-label="ResumeAI home"
+        >
+          <span className="flex h-11 w-11 items-center justify-center border-[3px] border-ink bg-primary font-display text-2xl font-bold text-black">
             R
           </span>
-          <span className="text-lg font-semibold tracking-tight">
+          <span className="font-display text-xl font-bold tracking-tight sm:text-2xl">
             ResumeAI
           </span>
         </a>
 
-        <ul className="flex items-center gap-3 sm:gap-6">
-          {navLinks.map((link) => (
-            <li key={link.href}>
-              <a
-                href={link.href}
-                aria-current={activeSection === link.href ? 'location' : undefined}
-                className={`relative py-2 text-sm font-medium transition-colors duration-200 ${
-                  activeSection === link.href
-                    ? 'text-primary'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {link.label}
-                {activeSection === link.href && (
-                  <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-secondary" />
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
-
-        <div className="hidden shrink-0 sm:block">
-          <Button href="#upload" size="sm">
-            Get started
-          </Button>
+        <div className="flex items-center gap-4 sm:gap-6">
+          <span className="hidden text-sm font-semibold sm:inline">
+            No account needed
+          </span>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+            aria-pressed={isDark}
+            title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+            className="brutal-button flex h-11 w-11 items-center justify-center bg-surface text-foreground"
+          >
+            {isDark ? (
+              <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="4" />
+                <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20.9 13A8.5 8.5 0 0111 3.1 8.5 8.5 0 1020.9 13z" />
+              </svg>
+            )}
+          </button>
         </div>
       </nav>
     </header>

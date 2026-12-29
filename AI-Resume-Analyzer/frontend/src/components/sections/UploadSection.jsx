@@ -1,53 +1,73 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Button from '../ui/Button'
-import SectionHeading from '../ui/SectionHeading'
 import AnalysisResults from './AnalysisResults'
+import AnalysisWait from './AnalysisWait'
 import { ANALYZE_URL } from '../../config/api'
 import { hasAnalysisContent, mapAnalysis } from '../../utils/mapAnalysis'
 
-function UploadIcon() {
-  return (
-    <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-    </svg>
-  )
-}
-
-function FileIcon() {
-  return (
-    <svg className="h-8 w-8 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-    </svg>
-  )
-}
-
-// Human-readable file size
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function ProgressOnly({ progress }) {
+  const displayedProgress = Math.floor(progress)
+
+  return (
+    <div className="brutal-panel bg-surface p-5 sm:p-8">
+      <p className="sr-only" role="status" aria-live="polite">
+        Analyzing your resume.
+      </p>
+      <div className="mb-2 flex items-center justify-between gap-4 text-sm font-bold">
+        <span>Analyzing your resume</span>
+        <span className="tabular-nums">{displayedProgress}%</span>
+      </div>
+      <div
+        className="h-7 border-[3px] border-ink bg-background p-1"
+        role="progressbar"
+        aria-label="Resume analysis progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={displayedProgress}
+      >
+        <div
+          className="h-full bg-primary transition-[width] duration-300 ease-out motion-reduce:transition-none"
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+      <p className="mt-4 text-sm text-muted-foreground">
+        {displayedProgress >= 89
+          ? 'Still working. You can keep waiting or cancel the analysis.'
+          : 'The report will appear as soon as the analysis is complete.'}
+      </p>
+    </div>
+  )
+}
+
 export default function UploadSection() {
   const inputRef = useRef(null)
-  // abortControllerRef holds the AbortController for the in-flight fetch.
-  // This lets us cancel the request if the user clears the file mid-analysis.
   const abortControllerRef = useRef(null)
+  const gameSkippedRef = useRef(false)
 
   const [file, setFile] = useState(null)
   const [isDragging, setIsDragging] = useState(false)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [isGameDismissed, setIsGameDismissed] = useState(false)
+  const [reportReady, setReportReady] = useState(false)
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState('info')
+  const [analysisFailed, setAnalysisFailed] = useState(false)
   const [analysis, setAnalysis] = useState(null)
 
   const handleFile = useCallback((selected) => {
     if (!selected || isAnalyzing) return
 
-    // Client-side PDF check — catches obvious mistakes before hitting the server
+    const hasPdfExtension = selected.name.toLowerCase().endsWith('.pdf')
     const isPdf =
-      selected.type === 'application/pdf' ||
-      selected.name.toLowerCase().endsWith('.pdf')
+      hasPdfExtension &&
+      (!selected.type || selected.type === 'application/pdf')
 
     if (!isPdf) {
       setMessage('Please upload a PDF file.')
@@ -55,9 +75,8 @@ export default function UploadSection() {
       return
     }
 
-    // 4 MB client-side guard (matches backend limit)
-    const MAX_SIZE = 4 * 1024 * 1024
-    if (selected.size > MAX_SIZE) {
+    const maxSize = 4 * 1024 * 1024
+    if (selected.size > maxSize) {
       setMessage('File is too large. Maximum size is 4MB.')
       setMessageType('error')
       return
@@ -65,28 +84,45 @@ export default function UploadSection() {
 
     setFile(selected)
     setMessage('')
+    setAnalysisFailed(false)
     setAnalysis(null)
+    setProgress(0)
+    setReportReady(false)
   }, [isAnalyzing])
 
-  const onDrop = useCallback(
-    (e) => {
-      e.preventDefault()
-      setIsDragging(false)
-      handleFile(e.dataTransfer.files?.[0])
+  useEffect(() => {
+    if (!isAnalyzing) return undefined
+
+    const timerId = window.setInterval(() => {
+      setProgress((current) =>
+        Math.min(89, current + Math.max(0.15, (89 - current) * 0.045)),
+      )
+    }, 500)
+
+    return () => window.clearInterval(timerId)
+  }, [isAnalyzing])
+
+  useEffect(
+    () => () => {
+      abortControllerRef.current?.abort()
     },
-    [handleFile],
+    [],
   )
 
   const onAnalyze = async () => {
     if (!file || isAnalyzing) return
 
-    // Create a new AbortController for this request
     const controller = new AbortController()
     abortControllerRef.current = controller
+    gameSkippedRef.current = false
 
     setIsAnalyzing(true)
-    setMessage('Analyzing your resume…')
+    setProgress(5)
+    setIsGameDismissed(false)
+    setReportReady(false)
+    setMessage('')
     setMessageType('info')
+    setAnalysisFailed(false)
     setAnalysis(null)
 
     const formData = new FormData()
@@ -96,179 +132,274 @@ export default function UploadSection() {
       const response = await fetch(ANALYZE_URL, {
         method: 'POST',
         body: formData,
-        signal: controller.signal, // Allows cancellation via abortControllerRef
+        signal: controller.signal,
       })
 
-      const result = await response.json()
+      let result
+      try {
+        result = await response.json()
+      } catch (error) {
+        if (error?.name === 'AbortError') throw error
+        throw new Error(
+          'The server returned an unreadable response. Please retry.',
+          { cause: error },
+        )
+      }
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Analysis failed. Please try again.')
+      if (!response.ok || !result?.success) {
+        const serverMessage =
+          typeof result?.message === 'string' && result.message.trim()
+            ? result.message
+            : 'Resume analysis failed. Please retry.'
+        throw new Error(serverMessage)
       }
 
       const mapped = mapAnalysis(result.data)
 
       if (!hasAnalysisContent(mapped)) {
-        throw new Error(
-          'Analysis returned empty data. Please check your GEMINI_API_KEY and restart the backend.',
-        )
+        throw new Error('No usable report details were returned. Please retry.')
       }
 
       setAnalysis(mapped)
-      setMessage('Analysis complete!')
-      setMessageType('success')
+      setProgress(100)
+      setMessage('')
+      setReportReady(!gameSkippedRef.current)
     } catch (error) {
-      // AbortError means the user cancelled — don't show an error message
-      if (error.name === 'AbortError') return
+      if (error?.name === 'AbortError') return
 
-      const msg =
-        error.message === 'Failed to fetch'
+      const messageText =
+        error?.message === 'Failed to fetch'
           ? 'Cannot reach the backend. Make sure it is running on port 5000.'
-          : error.message || 'Something went wrong. Please try again.'
+          : error?.message || 'Something went wrong. Please try again.'
 
-      setMessage(msg)
+      setProgress(0)
+      setReportReady(false)
+      setMessage(messageText)
       setMessageType('error')
+      setAnalysisFailed(true)
     } finally {
-      setIsAnalyzing(false)
-      abortControllerRef.current = null
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null
+        setIsAnalyzing(false)
+      }
     }
   }
 
   const onClear = () => {
-    // Cancel any in-flight request before clearing state
     abortControllerRef.current?.abort()
+    abortControllerRef.current = null
+    gameSkippedRef.current = false
     setFile(null)
     setMessage('')
+    setAnalysisFailed(false)
     setAnalysis(null)
+    setProgress(0)
+    setReportReady(false)
+    setIsGameDismissed(false)
     setIsAnalyzing(false)
     if (inputRef.current) inputRef.current.value = ''
   }
 
-  const messageColor =
-    messageType === 'success'
-      ? 'text-success'
-      : messageType === 'error'
-        ? 'text-destructive'
-        : 'text-muted-foreground'
+  const onCancelAnalysis = () => {
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
+    gameSkippedRef.current = false
+    setAnalysis(null)
+    setProgress(0)
+    setReportReady(false)
+    setIsGameDismissed(false)
+    setIsAnalyzing(false)
+    setMessage('')
+    setMessageType('info')
+    setAnalysisFailed(false)
+  }
+
+  const onSkipGame = () => {
+    gameSkippedRef.current = true
+    setIsGameDismissed(true)
+    if (reportReady) setReportReady(false)
+  }
+
+  const onShowReport = () => {
+    gameSkippedRef.current = true
+    setIsGameDismissed(true)
+    setReportReady(false)
+  }
+
+  const showWaitState = isAnalyzing || reportReady
+  const showError = messageType === 'error'
 
   return (
-    <section id="upload" className="py-16 md:py-24">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading
-          eyebrow="Get started"
-          title="Upload your resume"
-          description="Choose a PDF to get an ATS estimate and practical feedback."
-          className="mb-10"
-        />
-
-        <div className="mx-auto max-w-2xl space-y-6">
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Upload resume PDF"
-            aria-disabled={isAnalyzing}
-            onClick={() => !isAnalyzing && inputRef.current?.click()}
-            onKeyDown={(e) => {
-              if (!isAnalyzing && (e.key === 'Enter' || e.key === ' ')) {
-                e.preventDefault()
-                inputRef.current?.click()
-              }
-            }}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setIsDragging(true)
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={onDrop}
-            className={[
-              'group relative flex min-h-[220px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors duration-200 sm:p-8',
-              isDragging
-                ? 'border-secondary bg-green-950 ring-2 ring-green-900'
-                : 'border-border bg-surface shadow-sm hover:border-secondary hover:bg-green-950/30',
-            ].join(' ')}
-          >
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".pdf,application/pdf"
-              className="hidden"
-              aria-hidden="true"
-              onChange={(e) => handleFile(e.target.files?.[0])}
-            />
-
-            {file ? (
-              <>
-                <div className="text-primary">
-                  <FileIcon />
-                </div>
-                <p className="mt-4 break-all font-medium text-foreground">
-                  {file.name}
-                </p>
-                <p className="mt-1.5 text-sm text-muted-foreground">
-                  {formatSize(file.size)} · Click or drop to replace
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="mb-4 text-muted-foreground transition-colors group-hover:text-primary">
-                  <UploadIcon />
-                </div>
-                <p className="font-medium text-foreground">
-                  Drag & drop your resume here
-                </p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  or click to browse · PDF only, up to 4MB
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
-            <Button
-              size="lg"
-              disabled={!file || isAnalyzing}
-              onClick={onAnalyze}
-              className="w-full min-w-[200px] sm:w-auto"
-              aria-busy={isAnalyzing}
-            >
-              {isAnalyzing ? (
-                <span className="flex items-center gap-2">
-                  <span
-                    className="h-4 w-4 animate-spin rounded-full border-2 border-primary/20 border-t-primary"
-                    aria-hidden="true"
-                  />
-                  Analyzing…
-                </span>
-              ) : (
-                'Analyze resume'
-              )}
-            </Button>
-
-            {file && (
-              <Button
-                variant="ghost"
-                size="lg"
-                onClick={onClear}
-                disabled={false}
-              >
-                {isAnalyzing ? 'Cancel' : 'Clear file'}
-              </Button>
-            )}
-          </div>
-
-          {message && (
-            <p
-              role={messageType === 'error' ? 'alert' : 'status'}
-              className={`text-center text-base ${messageColor}`}
-            >
-              {message}
-            </p>
-          )}
+    <section id="upload" className="px-5 py-20 sm:px-8 md:py-28 lg:px-[5%]">
+      <div className="mx-auto max-w-[1280px]">
+        <div className="mb-9 max-w-3xl sm:mb-12">
+          <h2 className="font-display text-4xl font-bold leading-tight tracking-[-0.035em] sm:text-5xl">
+            Your turn
+          </h2>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+            Choose a PDF to get an ATS estimate and practical feedback.
+          </p>
         </div>
 
-        {/* Results use full section width — upload stays narrow above */}
-        {analysis && (
-          <div className="mt-12 w-full">
-            <AnalysisResults data={analysis} />
+        <div className="brutal-panel mx-auto max-w-[1100px] bg-surface p-5 sm:p-8 lg:p-10">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(220px,0.65fr)] lg:items-center">
+            <div className="space-y-5">
+              <input
+                ref={inputRef}
+                type="file"
+                accept=".pdf,application/pdf"
+                className="hidden"
+                aria-hidden="true"
+                tabIndex={-1}
+                disabled={isAnalyzing}
+                onChange={(event) => {
+                  handleFile(event.currentTarget.files?.[0])
+                  event.currentTarget.value = ''
+                }}
+              />
+              <button
+                type="button"
+                disabled={isAnalyzing}
+                aria-describedby="upload-instructions"
+                onClick={() => inputRef.current?.click()}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  setIsDragging(true)
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  setIsDragging(false)
+                  handleFile(event.dataTransfer.files?.[0])
+                }}
+                className={`brutal-button flex min-h-[220px] w-full flex-col items-center justify-center p-6 text-center disabled:cursor-wait ${
+                  isDragging
+                    ? 'bg-primary text-black'
+                    : 'bg-background text-foreground hover:bg-primary hover:text-black'
+                }`}
+              >
+                <svg
+                  aria-hidden="true"
+                  className="mb-4 h-10 w-10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3h16v-3"
+                  />
+                </svg>
+                <span className="font-display text-3xl font-bold sm:text-4xl">
+                  {file ? 'Replace your PDF' : 'Choose your PDF'}
+                </span>
+                <span className="mt-3 text-sm font-medium">
+                  Drag and drop or browse · PDF only, up to 4 MB
+                </span>
+              </button>
+              <span id="upload-instructions" className="sr-only">
+                PDF files up to 4 megabytes. You can also drag and drop a file.
+              </span>
+
+              {file && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink pt-4">
+                  <p className="min-w-0 break-all text-sm font-semibold">
+                    {file.name}{' '}
+                    <span className="font-normal text-muted-foreground">
+                      ({formatSize(file.size)})
+                    </span>
+                  </p>
+                </div>
+              )}
+
+              {!analysis && !showWaitState && (
+                <div className="flex flex-wrap gap-4">
+                  <Button
+                    size="lg"
+                    disabled={!file || isAnalyzing}
+                    onClick={onAnalyze}
+                    aria-busy={isAnalyzing}
+                  >
+                    {analysisFailed ? 'Retry analysis' : 'Analyze resume'}
+                  </Button>
+                  {file && (
+                    <Button variant="secondary" size="lg" onClick={onClear}>
+                      Clear file
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {message && (
+                <p
+                  role={showError ? 'alert' : 'status'}
+                  className={`text-sm font-semibold ${
+                    showError ? 'text-destructive' : 'text-muted-foreground'
+                  }`}
+                >
+                  {message}
+                </p>
+              )}
+            </div>
+
+            <div className="border-t-[3px] border-ink pt-6 lg:border-l-[3px] lg:border-t-0 lg:pl-8 lg:pt-0">
+              <h3 className="font-display text-2xl font-bold">Before you upload</h3>
+              <ul className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground">
+                <li className="flex gap-3">
+                  <span aria-hidden="true" className="font-bold text-foreground">01</span>
+                  <span>Use a text-based PDF resume.</span>
+                </li>
+                <li className="flex gap-3">
+                  <span aria-hidden="true" className="font-bold text-foreground">02</span>
+                  <span>Keep the file at or below 4 MB.</span>
+                </li>
+                <li className="flex gap-3">
+                  <span aria-hidden="true" className="font-bold text-foreground">03</span>
+                  <span>No account is needed to get started.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        {showWaitState && !isGameDismissed && (
+          <div className="mt-8">
+            <AnalysisWait
+              progress={progress}
+              reportReady={reportReady}
+              onSkip={onSkipGame}
+              onShowReport={onShowReport}
+            />
+            {isAnalyzing && file && (
+              <div className="mt-4 flex justify-end">
+                <Button variant="secondary" onClick={onCancelAnalysis}>
+                  Cancel analysis
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {showWaitState && isGameDismissed && (
+          <div className="mt-8">
+            {isAnalyzing ? (
+              <>
+                <ProgressOnly progress={progress} />
+                <div className="mt-4 flex justify-end">
+                  <Button variant="secondary" onClick={onCancelAnalysis}>
+                    Cancel analysis
+                  </Button>
+                </div>
+              </>
+            ) : null}
+          </div>
+        )}
+
+        {analysis && !reportReady && (
+          <div className="mt-12">
+            <AnalysisResults data={analysis} onReset={onClear} />
           </div>
         )}
       </div>

@@ -1,19 +1,35 @@
-export default function FeatureCard({ icon, title, description }) {
+const layouts = [
+  'lg:col-span-7',
+  'lg:col-span-5',
+  'lg:col-span-5',
+  'lg:col-span-7',
+]
+
+const colors = [
+  'bg-primary text-black',
+  'bg-surface text-foreground',
+  'bg-[#fbbf24] text-black',
+  'bg-black text-white',
+]
+
+export default function FeatureCard({ icon, title, description, index = 0 }) {
+  const cardIndex = index % layouts.length
+
   return (
     <article
-      className={[
-        'flex h-full flex-col rounded-xl border border-border bg-surface p-5 shadow-sm sm:p-6',
-        'transition-colors duration-200 hover:border-secondary/50',
-      ].join(' ')}
+      className={`brutal-panel flex min-h-56 flex-col justify-between gap-8 p-6 sm:p-8 ${layouts[cardIndex]} ${colors[cardIndex]}`}
     >
-      <div
-        aria-hidden="true"
-        className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-primary"
-      >
-        {icon}
+      <div className="flex items-start justify-between gap-5">
+        <h3 className="max-w-[18ch] font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+          {title}
+        </h3>
+        <span aria-hidden="true" className="shrink-0 [&_svg]:h-8 [&_svg]:w-8">
+          {icon}
+        </span>
       </div>
-      <h3 className="mb-2 text-lg font-semibold text-foreground">{title}</h3>
-      <p className="text-base leading-relaxed text-muted-foreground">{description}</p>
+      <p className="max-w-[58ch] text-pretty text-base leading-relaxed text-current/80 sm:text-lg">
+        {description}
+      </p>
     </article>
   )
 }
